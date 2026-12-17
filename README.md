@@ -10,8 +10,6 @@ This guide explains how to sync the required Yocto layers, configure the
 A/B OTA integration, build the Qualcomm multimedia image, flash the target
 device.
 
-Currently supported machine: `qcs8300-ride-sx`.
-
 ## Prerequisites
 
 - A Yocto build environment with `kas` and BitBake installed.
@@ -31,6 +29,16 @@ Currently supported machine: `qcs8300-ride-sx`.
   # Fedora/RHEL
   sudo dnf install librsync cpio
   ```
+
+## Supported devices
+
+| Device                 | `MACHINE`         |
+|  ---                   |    ---            |
+| Monaco-RB4             | `iq-8275-evk`     |
+| Kodiak-QCM6490-idp     | `qcm6490-idp`     |
+
+The commands below use `<machine_name>` as a placeholder; replace it with the
+`MACHINE` name of your device from the table above.
 
 ## 1. Synchronize the required layers
 
@@ -63,10 +71,11 @@ EOF
 ## 3. Start the build environment
 
 From the workspace containing the cloned repositories, start a KAS shell
-using the QCS8300 RIDE-SX machine configuration, for example:
+using your device's machine configuration, for example:
 
 ```sh
-kas shell meta-qcom/ci/qcs8300-ride-sx.yml:meta-qcom/ci/qcom-distro.yml:meta-qcom/ci/abota-local-layers.yml
+kas shell meta-qcom/ci/<machine_name>.yml:meta-qcom/ci/qcom-distro.yml:meta-qcom/ci/abota-local-layers.yml
+# Example: kas shell meta-qcom/ci/iq-8275-evk.yml:meta-qcom/ci/qcom-distro.yml:meta-qcom/ci/abota-local-layers.yml
 ```
 
 ## 4. Build the image
@@ -86,7 +95,7 @@ since the A/B OTA configuration is enabled.
 
 Use the generated Qualcomm flashing image to provision or update the
 target device. Locate
-`qcom-multimedia-image-qcs8300-ride-sx.rootfs.qcomflash` in the build
+`qcom-multimedia-image-<machine_name>.rootfs.qcomflash` in the build
 output and flash it as you would any `meta-qcom` image.
 
 
@@ -102,7 +111,7 @@ for both — only how the `.swu` is produced differs.
 
 The full `.swu` is produced automatically by the image build (step 4); no
 extra step is required. Find it in the image deploy directory, e.g.
-`build/tmp/deploy/images/qcs8300-ride-sx/qcom-multimedia-image-qcs8300-ride-sx.rootfs.swu`.
+`build/tmp/deploy/images/<machine_name>/qcom-multimedia-image-<machine_name>.rootfs.swu`.
 
 ### Incremental (differential) OTA package
 
@@ -120,12 +129,15 @@ a production OTA.
 
    ```sh
    mkdir -p ~/abota-ota/source
-   cp tmp/deploy/images/qcs8300-ride-sx/system.img ~/abota-ota/source/
-   cp tmp/deploy/images/qcs8300-ride-sx/efi.bin    ~/abota-ota/source/
+   cp tmp/deploy/images/<machine_name>/system.img ~/abota-ota/source/
+   cp tmp/deploy/images/<machine_name>/efi.bin    ~/abota-ota/source/
+   # Example:
+   # cp tmp/deploy/images/iq-8275-evk/system.img ~/abota-ota/source/
+   # cp tmp/deploy/images/iq-8275-evk/efi.bin    ~/abota-ota/source/
    ```
 
 2. Make your changes and rebuild `qcom-multimedia-image`. The new
-   `system.img`/`efi.bin` in `tmp/deploy/images/qcs8300-ride-sx/` are the dest.
+   `system.img`/`efi.bin` in `tmp/deploy/images/<machine_name>/` are the dest.
 
 3. Generate the differential `.swu` (`--mode differential` is the default; run
    from the script's own directory so `--scripts .` resolves the templates and
@@ -137,8 +149,9 @@ a production OTA.
    ./generate_delta_package.sh \
        --output ~/abota-ota/test-rdiff.swu \
        --source-dir ~/abota-ota/source \
-       --dest-dir /path/to/build/tmp/deploy/images/qcs8300-ride-sx \
+       --dest-dir /path/to/build/tmp/deploy/images/<machine_name> \
        --scripts .
+   # Example: --dest-dir /path/to/build/tmp/deploy/images/iq-8275-evk
    ```
 
    By default the delta covers both `system.img` and `efi.bin`; restrict it
@@ -155,8 +168,9 @@ a production OTA.
        --cert /path/to/qcom-swupdate-dev.cert.pem \
        --key  /path/to/qcom-swupdate-dev.key.pem \
        --source-dir ~/abota-ota/source \
-       --dest-dir /path/to/build/tmp/deploy/images/qcs8300-ride-sx \
+       --dest-dir /path/to/build/tmp/deploy/images/<machine_name> \
        --scripts .
+   # Example: --dest-dir /path/to/build/tmp/deploy/images/iq-8275-evk
    ```
 
 ### Apply the update on the device
@@ -180,17 +194,27 @@ Then apply the package (the command is the same for full and incremental
 packages).
 
 ```sh
-swupdate -i /opt/update.swu -H board:qcs8300-ride-sx -m -M -l 3
+swupdate -i /opt/update.swu -H board:<machine_name> -m -M -l 3
+# Example: swupdate -i /opt/update.swu -H board:iq-8275-evk -m -M -l 3
 ```
 
 - `-i <path>` — the `.swu` package to install.
-- `-H board:qcs8300-ride-sx` — hardware-compatibility string; must match the
+- `-H board:<machine_name>` — hardware-compatibility string; must match the
   `hardware-compatibility` entry in the package's `sw-description`.
 - `-m -M` — required update options for this A/B flow.
 - `-l 3` — log level 3 (verbose), to watch the update progress.
 
 On success the postinstall script arms trial boot and flips the active-slot
-pointer, so the device boots into the updated slot on the next reboot:
+pointer. Then run the `uefi_sec_mink` app once:
+
+```sh
+uefi_sec_mink --once
+```
+
+This commits the UEFI variables updated by the postinstall script to the
+secure variable store, so the bootloader sees the new slot on next boot.
+
+Reboot the device to boot into the updated slot:
 
 ```sh
 reboot
