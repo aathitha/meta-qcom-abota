@@ -102,7 +102,7 @@ output and flash it as you would any `meta-qcom` image.
 ## 6. OTA package generation and update
 
 Two kinds of update package can be applied to a flashed device: a **full**
-OTA that writes the whole system/EFI image into the inactive slot, and an
+OTA that writes the whole rootfs/EFI image into the inactive slot, and an
 **incremental** (differential) OTA that ships only an rdiff patch between the
 installed build and the new build. The on-device apply command is identical
 for both — only how the `.swu` is produced differs.
@@ -129,12 +129,12 @@ a production OTA.
 
    ```sh
    mkdir -p ~/abota-ota/source
-   cp tmp/deploy/images/<device_name>/system.img ~/abota-ota/source/
+   cp tmp/deploy/images/<device_name>/rootfs.img ~/abota-ota/source/
    cp tmp/deploy/images/<device_name>/efi.bin    ~/abota-ota/source/
    ```
 
 2. Make your changes and rebuild `qcom-multimedia-image`. The new
-   `system.img`/`efi.bin` in `tmp/deploy/images/<device_name>/` are the dest.
+   `rootfs.img`/`efi.bin` in `tmp/deploy/images/<device_name>/` are the dest.
 
 3. Generate the differential `.swu` (`--mode differential` is the default; run
    from the script's own directory so `--scripts .` resolves the templates and
@@ -150,8 +150,8 @@ a production OTA.
        --scripts .
    ```
 
-   By default the delta covers both `system.img` and `efi.bin`; restrict it
-   with e.g. `--images "system.img"` if only the rootfs changed. The script
+   By default the delta covers both `rootfs.img` and `efi.bin`; restrict it
+   with e.g. `--images "rootfs.img"` if only the rootfs changed. The script
    needs `rdiff` and `cpio` on the host (see [Prerequisites](#prerequisites)).
 
    To sign the package (required when the device was built with
