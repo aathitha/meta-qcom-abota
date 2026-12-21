@@ -36,6 +36,5 @@ esac
 
 abctl --setIsSlotUpdated 1
 abctl --setTrailBootCount 0
-abctl --setTrailBootMaxCount 3
-abctl --setTrailBootEnabled 1
+abctl --setTrailBootMaxCount 7 
 abctl --set_active "$new_slot"
